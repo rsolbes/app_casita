@@ -42,19 +42,36 @@ app.post('/api/command', (req, res) => {
   res.json({ success: true, command });
 });
 
+
 // WebSocket connection handler
 wsServer.on('connection', (ws, req) => {
   const clientId = Math.random().toString(36).substr(2, 9);
   const clientIP = req.socket.remoteAddress;
   
-  // Check if this is Arduino or a web client
-  const isArduino = clientIP === '::1' || clientIP === '127.0.0.1' || clientIP.includes('192.168');
+  // Debug log
+  console.log(`[DEBUG] New connection from: ${clientIP}`);
   
-  if (isArduino && !arduinoConnection) {
-    console.log('[ARDUINO] Connected!');
+  // Better Arduino detection - check for ESP32's IP range
+  const isArduino = clientIP && (
+    clientIP.includes('192.168.0.113') ||  // Your ESP32's specific IP
+    clientIP.includes('::ffff:192.168.0.113') || // IPv6 format
+    clientIP.includes('192.168.0.11') || // Partial match for 110-119 range
+    clientIP.includes('::ffff:192.168.0.11')
+  );
+  
+  console.log(`[DEBUG] Is Arduino: ${isArduino}`);
+  
+  if (isArduino) {
+    // Remove any existing Arduino connection
+    if (arduinoConnection) {
+      console.log('[ARDUINO] Replacing existing connection');
+      arduinoConnection.close();
+    }
+    
+    console.log('[ARDUINO] Connected from IP:', clientIP);
     arduinoConnection = ws;
     
-    // Send current state to Arduino
+    // Send current state to Arduino if exists
     if (Object.keys(lastArduinoState).length > 0) {
       ws.send(JSON.stringify(lastArduinoState));
     }
@@ -150,9 +167,12 @@ function broadcastToClients(data) {
 
 // Start server
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(`\n🏠 Smart Home Server running on http://localhost:${PORT}`);
-  console.log(`📡 WebSocket available at ws://localhost:${PORT}/ws\n`);
+const HOST = '0.0.0.0';  // Listen on all interfaces
+
+server.listen(PORT, HOST, () => {
+  console.log(`\n🏠 Smart Home Server running on http://${HOST}:${PORT}`);
+  console.log(`📡 WebSocket available at ws://${HOST}:${PORT}/ws`);
+  console.log(`📱 Access from other devices at: http://192.168.0.112:${PORT}\n`);
 });
 
 // Graceful shutdown

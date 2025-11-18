@@ -3,6 +3,9 @@
   margin: 0 auto;
   padding: 2rem;
   text-align: center;
+  background-color: #000000; /* o black */
+  color: #ffffff; /* texto blanco para que sea legible */
+  min-height: 100vh; /* para cubrir toda la altura de la ventana */
 }
 
 .logo {
